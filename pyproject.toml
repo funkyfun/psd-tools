@@ -21,6 +21,7 @@ dev = [
 
 [project.scripts]
 psd-tools-app = "psd_tools_app.main:main"
+psd-tools-export = "psd_tools_app.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

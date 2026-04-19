@@ -8,13 +8,16 @@
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
-python -m psd_tools_app.main
+PYTHONPATH=src python -m psd_tools_app.main
+PYTHONPATH=src python -m psd_tools_app.cli fixtures/1.psd /tmp/export.zip
 pytest
 ruff check .
 ruff format .
 ```
 
 Windows 请使用对应的虚拟环境激活命令，例如 `.venv\Scripts\activate`。
+
+`PYTHONPATH=src python -m psd_tools_app.cli <input.psd> <output.zip>` 可用于不开启桌面界面时验证 PSD 解析与资源包导出。安装项目后也可以使用脚本入口 `psd-tools-export <input.psd> <output.zip>`。
 
 ## 当前结构
 
