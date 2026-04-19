@@ -4,8 +4,7 @@ from psd_tools_app.core.layer_model import LayerNode
 
 
 def build_layer_tree_model(roots: list[LayerNode]):
-    from PySide6.QtCore import Qt
-    from PySide6.QtGui import QStandardItem, QStandardItemModel
+    from PySide6.QtGui import QStandardItemModel
 
     model = QStandardItemModel()
     model.setHorizontalHeaderLabels(["图层", "类型", "可见", "BBox"])

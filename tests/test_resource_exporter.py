@@ -7,7 +7,7 @@ from psd_tools_app.core.resource_exporter import export_resource_package
 
 class FakeImageProvider:
     def save_layer_png(self, node: LayerNode, output_path) -> None:
-        output_path.write_bytes(f"fake png for {node.name}".encode("utf-8"))
+        output_path.write_bytes(f"fake png for {node.name}".encode())
 
 
 def test_export_resource_package_writes_zip_with_json_and_images(tmp_path) -> None:

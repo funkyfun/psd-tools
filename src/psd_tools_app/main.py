@@ -1,7 +1,17 @@
 from __future__ import annotations
 
+import sys
 
-def main() -> int:
+
+def main(argv: list[str] | None = None) -> int:
+    args = argv if argv is not None else sys.argv[1:]
+    if "--smoke-test" in args:
+        from psd_tools_app.core.cocos_exporter import ExportOptions
+
+        ExportOptions()
+        print("smoke test ok")
+        return 0
+
     try:
         from psd_tools_app.ui.main_window import run_app
     except ImportError as exc:

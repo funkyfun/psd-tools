@@ -9,7 +9,11 @@ from psd_tools_app.core.cocos_exporter import ExportOptions, build_cocos_layout
 from psd_tools_app.core.errors import ExportError
 from psd_tools_app.core.layer_model import CanvasSize, LayerNode
 from psd_tools_app.core.naming import RenameReport, normalize_tree_names
-from psd_tools_app.core.slicer import LayerImageProvider, collect_exportable_layers, export_layer_images
+from psd_tools_app.core.slicer import (
+    LayerImageProvider,
+    collect_exportable_layers,
+    export_layer_images,
+)
 from psd_tools_app.core.zipper import package_export, write_layout_json
 
 

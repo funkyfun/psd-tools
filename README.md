@@ -13,11 +13,27 @@ PYTHONPATH=src python -m psd_tools_app.cli fixtures/1.psd /tmp/export.zip
 pytest
 ruff check .
 ruff format .
+pyinstaller psd-tools-app.spec
 ```
 
 Windows 请使用对应的虚拟环境激活命令，例如 `.venv\Scripts\activate`。
 
 `PYTHONPATH=src python -m psd_tools_app.cli <input.psd> <output.zip>` 可用于不开启桌面界面时验证 PSD 解析与资源包导出。安装项目后也可以使用脚本入口 `psd-tools-export <input.psd> <output.zip>`。
+
+## 打包测试
+
+安装开发依赖后执行：
+
+```bash
+pip install -r requirements-dev.txt
+pyinstaller psd-tools-app.spec
+```
+
+macOS 输出位于 `dist/PSD Tools.app`，Windows 输出位于 `dist/PSD Tools/`。打包前建议先运行 CLI 验证真实 PSD：
+
+```bash
+PYTHONPATH=src python -m psd_tools_app.cli fixtures/1.psd /tmp/export.zip
+```
 
 ## 当前结构
 

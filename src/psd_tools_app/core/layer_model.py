@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any, Iterable
+from typing import Any
 
 
 @dataclass(slots=True)
@@ -12,7 +13,7 @@ class BBox:
     bottom: float
 
     @classmethod
-    def from_sequence(cls, values: Iterable[float]) -> "BBox":
+    def from_sequence(cls, values: Iterable[float]) -> BBox:
         left, top, right, bottom = values
         return cls(float(left), float(top), float(right), float(bottom))
 
@@ -44,7 +45,7 @@ class LayerNode:
     visible: bool
     bbox: BBox
     current_name: str | None = None
-    children: list["LayerNode"] = field(default_factory=list)
+    children: list[LayerNode] = field(default_factory=list)
     export_image: bool = True
     source: Any | None = field(default=None, repr=False)
 
@@ -60,7 +61,7 @@ class LayerNode:
     def has_children(self) -> bool:
         return bool(self.children)
 
-    def walk(self) -> Iterable["LayerNode"]:
+    def walk(self) -> Iterable[LayerNode]:
         yield self
         for child in self.children:
             yield from child.walk()
