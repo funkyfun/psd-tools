@@ -1,0 +1,86 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from psd_tools_app.core.errors import PsdToolsAppError
+from psd_tools_app.core.parser import ParsedPsd, parse_psd
+
+
+def run_app() -> int:
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication([])
+    window = MainWindow()
+    window.resize(1180, 760)
+    window.show()
+    return app.exec()
+
+
+class MainWindow:
+    def __init__(self) -> None:
+        from PySide6.QtWidgets import (
+            QFileDialog,
+            QLabel,
+            QMainWindow,
+            QPushButton,
+            QSplitter,
+            QStatusBar,
+            QTreeView,
+            QVBoxLayout,
+            QWidget,
+        )
+
+        self._qt_window = QMainWindow()
+        self._qt_window.setWindowTitle("PSD Tools")
+        self._parsed: ParsedPsd | None = None
+
+        self.open_button = QPushButton("打开 PSD")
+        self.open_button.clicked.connect(self._open_psd)
+        self.tree_view = QTreeView()
+        self.preview_label = QLabel("请选择一个 PSD 文件")
+        self.preview_label.setMinimumWidth(520)
+        self.preview_label.setScaledContents(True)
+
+        left = QWidget()
+        left_layout = QVBoxLayout(left)
+        left_layout.addWidget(self.open_button)
+        left_layout.addWidget(self.tree_view)
+
+        splitter = QSplitter()
+        splitter.addWidget(left)
+        splitter.addWidget(self.preview_label)
+        splitter.setStretchFactor(1, 1)
+
+        self._qt_window.setCentralWidget(splitter)
+        self._qt_window.setStatusBar(QStatusBar())
+        self._file_dialog = QFileDialog
+
+    def resize(self, width: int, height: int) -> None:
+        self._qt_window.resize(width, height)
+
+    def show(self) -> None:
+        self._qt_window.show()
+
+    def _open_psd(self) -> None:
+        from psd_tools_app.ui.layer_tree_model import build_layer_tree_model
+        from psd_tools_app.ui.preview_view import pil_image_to_pixmap
+
+        filename, _ = self._file_dialog.getOpenFileName(
+            self._qt_window,
+            "打开 PSD",
+            str(Path.home()),
+            "Photoshop Document (*.psd)",
+        )
+        if not filename:
+            return
+
+        try:
+            self._parsed = parse_psd(filename)
+        except PsdToolsAppError as exc:
+            self._qt_window.statusBar().showMessage(str(exc), 8000)
+            return
+
+        self.tree_view.setModel(build_layer_tree_model(self._parsed.roots))
+        if self._parsed.preview_image is not None:
+            self.preview_label.setPixmap(pil_image_to_pixmap(self._parsed.preview_image))
+        self._qt_window.statusBar().showMessage("PSD 解析完成", 5000)
