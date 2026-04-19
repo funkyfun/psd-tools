@@ -4,7 +4,8 @@ from pathlib import Path
 
 from psd_tools_app.core.cocos_exporter import ExportOptions
 from psd_tools_app.core.errors import PsdToolsAppError
-from psd_tools_app.core.naming import normalize_tree_names
+from psd_tools_app.core.layer_model import LayerNode
+from psd_tools_app.core.naming import apply_batch_rename, normalize_tree_names
 from psd_tools_app.core.parser import ParsedPsd, parse_psd
 from psd_tools_app.core.resource_exporter import export_resource_package
 from psd_tools_app.core.slicer import PsdToolsLayerImageProvider
@@ -23,8 +24,12 @@ def run_app() -> int:
 class MainWindow:
     def __init__(self) -> None:
         from PySide6.QtWidgets import (
+            QCheckBox,
             QFileDialog,
+            QFormLayout,
+            QGroupBox,
             QLabel,
+            QLineEdit,
             QMainWindow,
             QPushButton,
             QSplitter,
@@ -44,15 +49,33 @@ class MainWindow:
         self.export_button = QPushButton("导出资源包")
         self.export_button.setEnabled(False)
         self.export_button.clicked.connect(self._export_package)
+        self.prefix_input = QLineEdit()
+        self.suffix_input = QLineEdit()
+        self.replace_from_input = QLineEdit()
+        self.replace_to_input = QLineEdit()
+        self.selected_only_checkbox = QCheckBox("仅当前节点")
+        self.batch_rename_button = QPushButton("应用批量重命名")
+        self.batch_rename_button.setEnabled(False)
+        self.batch_rename_button.clicked.connect(self._apply_batch_rename)
         self.tree_view = QTreeView()
         self.preview_label = QLabel("请选择一个 PSD 文件")
         self.preview_label.setMinimumWidth(520)
         self.preview_label.setScaledContents(True)
 
+        rename_group = QGroupBox("批量重命名")
+        rename_layout = QFormLayout(rename_group)
+        rename_layout.addRow("前缀", self.prefix_input)
+        rename_layout.addRow("后缀", self.suffix_input)
+        rename_layout.addRow("替换", self.replace_from_input)
+        rename_layout.addRow("替换为", self.replace_to_input)
+        rename_layout.addRow(self.selected_only_checkbox)
+        rename_layout.addRow(self.batch_rename_button)
+
         left = QWidget()
         left_layout = QVBoxLayout(left)
         left_layout.addWidget(self.open_button)
         left_layout.addWidget(self.export_button)
+        left_layout.addWidget(rename_group)
         left_layout.addWidget(self.tree_view)
 
         splitter = QSplitter()
@@ -92,6 +115,7 @@ class MainWindow:
         if self._parsed.preview_image is not None:
             self.preview_label.setPixmap(pil_image_to_pixmap(self._parsed.preview_image))
         self.export_button.setEnabled(True)
+        self.batch_rename_button.setEnabled(True)
         self._qt_window.statusBar().showMessage("PSD 解析完成", 5000)
 
     def _set_layer_tree_model(self) -> None:
@@ -128,6 +152,52 @@ class MainWindow:
             )
         else:
             self._qt_window.statusBar().showMessage("图层名称已更新", 3000)
+
+    def _apply_batch_rename(self) -> None:
+        if self._parsed is None:
+            self._qt_window.statusBar().showMessage("请先打开 PSD 文件", 5000)
+            return
+
+        targets = self._selected_rename_targets()
+        apply_batch_rename(
+            targets,
+            prefix=self.prefix_input.text(),
+            suffix=self.suffix_input.text(),
+            replace_from=self.replace_from_input.text(),
+            replace_to=self.replace_to_input.text(),
+        )
+        reports = normalize_tree_names(self._parsed.roots)
+        changed_count = sum(report.changed for report in reports)
+        self._set_layer_tree_model()
+        self._qt_window.statusBar().showMessage(
+            f"批量重命名完成，作用 {len(targets)} 个节点，自动修正 {changed_count} 处",
+            6000,
+        )
+
+    def _selected_rename_targets(self) -> list[LayerNode]:
+        if self._parsed is None:
+            return []
+
+        node = self._current_layer_node()
+        if node is None:
+            return [layer for root in self._parsed.roots for layer in root.walk()]
+        if self.selected_only_checkbox.isChecked():
+            return [node]
+        return list(node.walk())
+
+    def _current_layer_node(self) -> LayerNode | None:
+        from PySide6.QtCore import Qt
+
+        index = self.tree_view.currentIndex()
+        if not index.isValid():
+            return None
+
+        model = self.tree_view.model()
+        name_index = model.index(index.row(), 0, index.parent())
+        item = model.itemFromIndex(name_index)
+        if item is None:
+            return None
+        return item.data(Qt.ItemDataRole.UserRole)
 
     def _export_package(self) -> None:
         if self._parsed is None:
