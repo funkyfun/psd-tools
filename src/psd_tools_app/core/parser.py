@@ -48,7 +48,7 @@ def _convert_layer(layer: Any, index_path: str) -> LayerNode:
     layer_id = getattr(layer, "layer_id", None) or index_path
     children = [
         _convert_layer(child, f"{index_path}.{child_index}")
-        for child_index, child in enumerate(layer, start=1)
+        for child_index, child in enumerate(_iter_children(layer), start=1)
     ]
     return LayerNode(
         layer_id=str(layer_id),
@@ -70,6 +70,12 @@ def _detect_kind(layer: Any) -> str:
     if getattr(layer, "has_pixels", lambda: False)():
         return "pixel"
     return "unknown"
+
+
+def _iter_children(layer: Any) -> list[Any]:
+    if not getattr(layer, "is_group", lambda: False)():
+        return []
+    return list(layer)
 
 
 def _is_visible(layer: Any) -> bool:
