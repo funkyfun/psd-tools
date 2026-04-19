@@ -58,6 +58,7 @@ def _convert_layer(layer: Any, index_path: str) -> LayerNode:
         bbox=BBox.from_sequence(bbox),
         children=children,
         export_image=kind != "group",
+        source=layer,
     )
 
 

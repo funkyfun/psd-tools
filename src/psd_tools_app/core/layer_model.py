@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Iterable
+from typing import Any, Iterable
 
 
 @dataclass(slots=True)
@@ -46,6 +46,7 @@ class LayerNode:
     current_name: str | None = None
     children: list["LayerNode"] = field(default_factory=list)
     export_image: bool = True
+    source: Any | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         if self.current_name is None:

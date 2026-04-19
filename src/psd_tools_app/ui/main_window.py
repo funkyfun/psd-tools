@@ -2,8 +2,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from psd_tools_app.core.cocos_exporter import ExportOptions
 from psd_tools_app.core.errors import PsdToolsAppError
 from psd_tools_app.core.parser import ParsedPsd, parse_psd
+from psd_tools_app.core.resource_exporter import export_resource_package
+from psd_tools_app.core.slicer import PsdToolsLayerImageProvider
 
 
 def run_app() -> int:
@@ -36,6 +39,9 @@ class MainWindow:
 
         self.open_button = QPushButton("打开 PSD")
         self.open_button.clicked.connect(self._open_psd)
+        self.export_button = QPushButton("导出资源包")
+        self.export_button.setEnabled(False)
+        self.export_button.clicked.connect(self._export_package)
         self.tree_view = QTreeView()
         self.preview_label = QLabel("请选择一个 PSD 文件")
         self.preview_label.setMinimumWidth(520)
@@ -44,6 +50,7 @@ class MainWindow:
         left = QWidget()
         left_layout = QVBoxLayout(left)
         left_layout.addWidget(self.open_button)
+        left_layout.addWidget(self.export_button)
         left_layout.addWidget(self.tree_view)
 
         splitter = QSplitter()
@@ -83,4 +90,36 @@ class MainWindow:
         self.tree_view.setModel(build_layer_tree_model(self._parsed.roots))
         if self._parsed.preview_image is not None:
             self.preview_label.setPixmap(pil_image_to_pixmap(self._parsed.preview_image))
+        self.export_button.setEnabled(True)
         self._qt_window.statusBar().showMessage("PSD 解析完成", 5000)
+
+    def _export_package(self) -> None:
+        if self._parsed is None:
+            self._qt_window.statusBar().showMessage("请先打开 PSD 文件", 5000)
+            return
+
+        filename, _ = self._file_dialog.getSaveFileName(
+            self._qt_window,
+            "导出资源包",
+            str(Path.home() / "export.zip"),
+            "Zip Archive (*.zip)",
+        )
+        if not filename:
+            return
+        if not filename.lower().endswith(".zip"):
+            filename = f"{filename}.zip"
+
+        try:
+            result = export_resource_package(
+                self._parsed.roots,
+                canvas=self._parsed.canvas,
+                psd_path=self._parsed.path,
+                zip_path=filename,
+                image_provider=PsdToolsLayerImageProvider(),
+                options=ExportOptions(),
+            )
+        except PsdToolsAppError as exc:
+            self._qt_window.statusBar().showMessage(str(exc), 8000)
+            return
+
+        self._qt_window.statusBar().showMessage(f"导出完成: {result.zip_path}", 8000)
