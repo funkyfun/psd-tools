@@ -57,6 +57,7 @@ class MainWindow:
         self.replace_from_input = QLineEdit()
         self.replace_to_input = QLineEdit()
         self.selected_only_checkbox = QCheckBox("仅当前节点")
+        self.export_hidden_layers_checkbox = QCheckBox("导出隐藏图层")
         self.batch_rename_button = QPushButton("应用批量重命名")
         self.batch_rename_button.setEnabled(False)
         self.batch_rename_button.clicked.connect(self._apply_batch_rename)
@@ -88,6 +89,7 @@ class MainWindow:
         left_layout = QVBoxLayout(left)
         left_layout.addWidget(self.open_button)
         left_layout.addWidget(self.export_button)
+        left_layout.addWidget(self.export_hidden_layers_checkbox)
         left_layout.addWidget(rename_group)
         left_layout.addWidget(self.tree_view, 1)
 
@@ -264,7 +266,9 @@ class MainWindow:
                 psd_path=self._parsed.path,
                 zip_path=filename,
                 image_provider=PsdToolsLayerImageProvider(),
-                options=ExportOptions(),
+                options=ExportOptions(
+                    export_hidden_layers=self.export_hidden_layers_checkbox.isChecked(),
+                ),
             )
         except PsdToolsAppError as exc:
             self._qt_window.statusBar().showMessage(str(exc), 8000)

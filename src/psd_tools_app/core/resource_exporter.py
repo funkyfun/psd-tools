@@ -41,7 +41,11 @@ def export_resource_package(
     try:
         rename_reports = normalize_tree_names(roots)
         image_files = export_layer_images(
-            collect_exportable_layers(roots, skip_text_layers=export_options.skip_text_layers),
+            collect_exportable_layers(
+                roots,
+                skip_text_layers=export_options.skip_text_layers,
+                export_hidden_layers=export_options.export_hidden_layers,
+            ),
             output_dir=temp_dir / "images",
             provider=image_provider,
         )

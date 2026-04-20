@@ -10,6 +10,7 @@ source .venv/bin/activate
 pip install -r requirements-dev.txt
 PYTHONPATH=src python -m psd_tools_app.main
 PYTHONPATH=src python -m psd_tools_app.cli fixtures/1.psd /tmp/export.zip
+PYTHONPATH=src python -m psd_tools_app.cli fixtures/1_2.psd /tmp/export-all.zip --export-hidden-layers
 pytest
 ruff check .
 ruff format .
@@ -19,6 +20,8 @@ pyinstaller psd-tools-app.spec
 Windows 请使用对应的虚拟环境激活命令，例如 `.venv\Scripts\activate`。
 
 `PYTHONPATH=src python -m psd_tools_app.cli <input.psd> <output.zip>` 可用于不开启桌面界面时验证 PSD 解析与资源包导出。安装项目后也可以使用脚本入口 `psd-tools-export <input.psd> <output.zip>`。
+
+默认只切出 PSD 中可见的图层。若 PSD 将大量素材图层设为隐藏，但仍希望全部切出，使用 `--export-hidden-layers`，或在桌面端勾选“导出隐藏图层”。
 
 ## Cocos Creator 扩展开发
 

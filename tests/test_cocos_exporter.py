@@ -65,6 +65,21 @@ def test_skip_text_layers_keeps_structure_without_image_file() -> None:
     assert "image_file" not in element
 
 
+def test_hidden_sprite_can_emit_image_when_enabled() -> None:
+    node = make_node("1", "hidden-icon", "pixel", BBox(0, 0, 20, 20), visible=False)
+
+    layout = build_cocos_layout(
+        [node],
+        canvas=CanvasSize(width=100, height=100),
+        psd_path="design.psd",
+        options=ExportOptions(export_hidden_layers=True),
+    )
+
+    element = layout["elements"][0]
+    assert element["visible"] is False
+    assert element["image_file"] == "images/hidden_icon.png"
+
+
 def test_build_cocos_layout_can_use_actual_exported_image_filenames() -> None:
     node = make_node("1", "icon", "pixel", BBox(0, 0, 20, 20))
 
@@ -76,3 +91,16 @@ def test_build_cocos_layout_can_use_actual_exported_image_filenames() -> None:
     )
 
     assert layout["elements"][0]["image_file"] == "images/icon_1.png"
+
+
+def test_build_cocos_layout_omits_image_file_when_export_mapping_missing_node() -> None:
+    node = make_node("1", "icon", "pixel", BBox(0, 0, 20, 20))
+
+    layout = build_cocos_layout(
+        [node],
+        canvas=CanvasSize(width=100, height=100),
+        psd_path="design.psd",
+        image_files={},
+    )
+
+    assert "image_file" not in layout["elements"][0]

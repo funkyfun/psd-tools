@@ -1,4 +1,4 @@
 Pillow>=10.0
 psd-tools>=1.10
 PySide6>=6.7
-
+aggdraw>=1.3

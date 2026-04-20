@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from psd_tools_app.core.errors import ExportError
 from psd_tools_app.core.layer_model import LayerNode
@@ -21,7 +23,11 @@ class PsdToolsLayerImageProvider:
         if not hasattr(source, "composite"):
             raise ExportError(f"当前图层不支持合成导出: {node.name}")
 
-        image = source.composite()
+        try:
+            with force_layer_visible(source):
+                image = source.composite()
+        except Exception as exc:
+            raise ExportError(f"图层导出失败: {node.name}: {exc}") from exc
         if image is None:
             raise ExportError(f"图层没有可导出的像素内容: {node.name}")
 
@@ -29,15 +35,50 @@ class PsdToolsLayerImageProvider:
         image.convert("RGBA").save(output_path, "PNG")
 
 
+@contextmanager
+def force_layer_visible(layer: Any) -> Iterator[None]:
+    changed_layers: list[tuple[Any, bool]] = []
+    current = layer
+
+    while current is not None:
+        if _has_writable_visible(current):
+            old_visible = bool(current.visible)
+            changed_layers.append((current, old_visible))
+            current.visible = True
+        current = getattr(current, "parent", None)
+        if current is layer:
+            break
+
+    try:
+        yield
+    finally:
+        for changed_layer, old_visible in reversed(changed_layers):
+            changed_layer.visible = old_visible
+
+
+def _has_writable_visible(layer: Any) -> bool:
+    if not hasattr(layer, "visible"):
+        return False
+    try:
+        old_visible = bool(layer.visible)
+        layer.visible = old_visible
+    except (AttributeError, TypeError):
+        return False
+    return True
+
+
 def collect_exportable_layers(
     roots: list[LayerNode],
     *,
     skip_text_layers: bool = False,
+    export_hidden_layers: bool = False,
 ) -> list[LayerNode]:
     result: list[LayerNode] = []
     for root in roots:
         for node in root.walk():
-            if not node.visible or not node.export_image:
+            if not node.visible and not export_hidden_layers:
+                continue
+            if not node.export_image:
                 continue
             if skip_text_layers and node.kind.lower() == "text":
                 continue
@@ -59,7 +100,11 @@ def export_layer_images(
     for node in layers:
         filename_stem = dedupe_name(node.name, used)
         image_path = output_dir / f"{filename_stem}.png"
-        provider.save_layer_png(node, image_path)
-        mapping[node.layer_id] = f"images/{image_path.name}"
+        try:
+            provider.save_layer_png(node, image_path)
+        except ExportError:
+            continue
+        if image_path.exists():
+            mapping[node.layer_id] = f"images/{image_path.name}"
 
     return mapping

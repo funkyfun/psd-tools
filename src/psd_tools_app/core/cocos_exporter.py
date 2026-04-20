@@ -16,6 +16,7 @@ SPRITE_KINDS = {"pixel", "smartobject", "shape", "text"}
 class ExportOptions:
     skip_text_layers: bool = False
     include_hidden: bool = True
+    export_hidden_layers: bool = False
 
 
 def infer_cocos_type(node: LayerNode) -> str:
@@ -28,7 +29,9 @@ def infer_cocos_type(node: LayerNode) -> str:
 
 
 def should_emit_image(node: LayerNode, node_type: str, options: ExportOptions) -> bool:
-    if not node.visible or not node.export_image:
+    if not node.visible and not options.export_hidden_layers:
+        return False
+    if not node.export_image:
         return False
     if options.skip_text_layers and node.kind.lower() == "text":
         return False
@@ -59,7 +62,10 @@ def layer_to_cocos_element(
     }
 
     if should_emit_image(node, node_type, options):
-        element["image_file"] = (image_files or {}).get(node.layer_id, f"images/{node.name}.png")
+        if image_files is None:
+            element["image_file"] = f"images/{node.name}.png"
+        elif node.layer_id in image_files:
+            element["image_file"] = image_files[node.layer_id]
 
     children = [
         child_element

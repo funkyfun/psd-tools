@@ -1,6 +1,7 @@
 import json
 from zipfile import ZipFile
 
+from psd_tools_app.core.cocos_exporter import ExportOptions
 from psd_tools_app.core.layer_model import BBox, CanvasSize, LayerNode
 from psd_tools_app.core.resource_exporter import export_resource_package
 
@@ -8,6 +9,13 @@ from psd_tools_app.core.resource_exporter import export_resource_package
 class FakeImageProvider:
     def save_layer_png(self, node: LayerNode, output_path) -> None:
         output_path.write_bytes(f"fake png for {node.name}".encode())
+
+
+class FailingImageProvider:
+    def save_layer_png(self, node: LayerNode, output_path) -> None:
+        from psd_tools_app.core.errors import ExportError
+
+        raise ExportError(f"cannot export {node.name}")
 
 
 def test_export_resource_package_writes_zip_with_json_and_images(tmp_path) -> None:
@@ -44,3 +52,44 @@ def test_export_resource_package_writes_zip_with_json_and_images(tmp_path) -> No
 
     icon_element = layout["elements"][0]["children"][0]
     assert icon_element["image_file"] == "images/icon_user.png"
+
+
+def test_export_resource_package_can_include_hidden_layers(tmp_path) -> None:
+    hidden = LayerNode(
+        layer_id="1",
+        original_name="hidden-icon",
+        kind="pixel",
+        visible=False,
+        bbox=BBox(0, 0, 20, 20),
+    )
+
+    result = export_resource_package(
+        [hidden],
+        canvas=CanvasSize(width=100, height=100),
+        psd_path="design.psd",
+        zip_path=tmp_path / "export-hidden.zip",
+        image_provider=FakeImageProvider(),
+        options=ExportOptions(export_hidden_layers=True),
+    )
+
+    assert result.image_files == {"1": "images/hidden_icon.png"}
+
+
+def test_export_resource_package_skips_layers_that_fail_image_export(tmp_path) -> None:
+    node = LayerNode(
+        layer_id="1",
+        original_name="shape",
+        kind="shape",
+        visible=True,
+        bbox=BBox(0, 0, 20, 20),
+    )
+
+    result = export_resource_package(
+        [node],
+        canvas=CanvasSize(width=100, height=100),
+        psd_path="design.psd",
+        zip_path=tmp_path / "export-skip.zip",
+        image_provider=FailingImageProvider(),
+    )
+
+    assert result.image_files == {}
