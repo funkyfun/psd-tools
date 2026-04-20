@@ -223,8 +223,32 @@ export.zip
 2. 桌面端不直接手写 `.prefab` 和 `.meta` 文件。原因是 Creator 3.x 的 prefab 序列化结构、资源 UUID、SpriteFrame 引用和 `.meta` 内容与具体版本强相关，离线拼接容易出现版本兼容和资源引用丢失问题。
 3. 桌面端继续负责稳定导出中间协议：`cocos_layout.json`、`images/`、zip 包，以及后续可能增加的导出报告。
 4. Creator 扩展负责把中间协议转换为 Creator 项目资产：图片资源、SpriteFrame 引用、节点树和 prefab。
+5. Creator 扩展可以在当前仓库内开发，采用 monorepo 结构管理，但必须与 Python 桌面端代码隔离。
 
-#### 2. 推荐导入流程
+#### 2. 仓库组织与开发方式
+
+推荐在当前仓库新增独立目录：
+
+```text
+creator-extension/
+├── package.json
+├── tsconfig.json
+├── source/
+│   ├── main.ts
+│   ├── importer.ts
+│   ├── prefab-builder.ts
+│   └── asset-resolver.ts
+└── README.md
+```
+
+1. `creator-extension/` 是独立的 Node.js / TypeScript 项目，拥有自己的依赖、构建命令和 README。
+2. Python 桌面端代码仍放在 `src/psd_tools_app/`，不得依赖 Creator 扩展运行时。
+3. Creator 扩展不得依赖 Python 进程；它只读取桌面端导出的 zip、`cocos_layout.json` 和 `images/`。
+4. `creator-extension/node_modules/`、`creator-extension/dist/`、临时同步目录和 Creator 本地缓存不得提交。
+5. 本地调试时，可以将 `creator-extension/` 复制或软链接到测试 Cocos 项目的 `extensions/psd-tools-importer/` 目录。
+6. 如果需要同步脚本，应只做复制、构建和清理，不应修改用户 Cocos 项目的业务资源。
+
+#### 3. 推荐导入流程
 
 1. 用户在 Cocos Creator 中打开菜单，例如 `Tools / PSD Tools / Import Layout Package`。
 2. 用户选择桌面工具导出的 `export.zip` 或已解压目录。
@@ -246,7 +270,7 @@ assets/psd_generated/<psd_name>/
 assets/psd_generated/<psd_name>/<psd_name>.prefab
 ```
 
-#### 3. JSON 到 Cocos 节点映射
+#### 4. JSON 到 Cocos 节点映射
 
 1. 扩展创建一个根节点，建议命名为 `<psd_name>_root`，并设置 `UITransform` 尺寸为 `metadata.canvas_size`。
 2. `type=node`：生成 `Node + UITransform`。
@@ -258,14 +282,14 @@ assets/psd_generated/<psd_name>/<psd_name>.prefab
 8. `cocos_anchor` 映射到 `UITransform.setAnchorPoint(x, y)`。
 9. `children` 按 JSON 层级递归挂载，保持 PSD 导出时的父子结构。
 
-#### 4. 图片与资源引用
+#### 5. 图片与资源引用
 
 1. 节点存在 `image_file` 时，扩展根据路径找到导入后的图片资源。
 2. 扩展必须使用 Creator 项目内的资源 UUID 或 SpriteFrame 引用设置 `Sprite.spriteFrame`，不能只把 `images/xxx.png` 字符串写入 prefab。
 3. 图片导入和 SpriteFrame 查询需要在 AssetDB 刷新完成后执行。
 4. 如果图片缺失、SpriteFrame 查询失败或资源尚未完成导入，需要给出可读错误，并中止 prefab 生成。
 
-#### 5. 首版限制
+#### 6. 首版限制
 
 1. 首版只要求支持 `node`、`sprite`、`button` 三种节点类型。
 2. 文本图层默认仍按图片导入为 `sprite`；后续如果需要生成 `Label`，桌面端需额外导出文字内容、字号、颜色、对齐等信息。
