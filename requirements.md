@@ -6,6 +6,7 @@
 1. 解析 PSD 并预览
 2. 查看并重命名图层
 3. 一键切图并导出资源包（图片 + JSON）
+4. 基于导出的资源包在 Cocos Creator 3.x 中生成预制体
 
 ## 2. 目标用户
 
@@ -25,6 +26,7 @@
 6. 重命名冲突校验（禁止重名，或自动追加后缀）
 7. 切图（导出 PNG 资源）
 8. 一键导出资源包（`cocos_layout.json` + `images/`）
+9. 提供 Cocos Creator 3.x 扩展方案，将资源包导入为 prefab（可作为 P1 实现）
 
 ### 3.2 MVP 默认技术方案与边界
 
@@ -211,6 +213,66 @@ export.zip
 11. 点击导出后由用户选择 zip 保存路径；系统在临时目录生成 `cocos_layout.json` 和 `images/`，再打包为 zip。
 12. 默认采用整体失败策略：只要关键导出步骤失败，则不产出最终 zip，并展示错误列表。
 
+### 5.6 Cocos Creator 3.x 预制体生成扩展
+
+目标：基于桌面工具导出的 `cocos_layout.json + images/` 资源包，在 Cocos Creator 3.x 项目中自动生成可拖入场景的 prefab。
+
+#### 1. 实现边界
+
+1. 首选方案是在 Cocos Creator 3.x 内实现编辑器扩展，由扩展读取资源包并调用 Creator 编辑器能力生成 prefab。
+2. 桌面端不直接手写 `.prefab` 和 `.meta` 文件。原因是 Creator 3.x 的 prefab 序列化结构、资源 UUID、SpriteFrame 引用和 `.meta` 内容与具体版本强相关，离线拼接容易出现版本兼容和资源引用丢失问题。
+3. 桌面端继续负责稳定导出中间协议：`cocos_layout.json`、`images/`、zip 包，以及后续可能增加的导出报告。
+4. Creator 扩展负责把中间协议转换为 Creator 项目资产：图片资源、SpriteFrame 引用、节点树和 prefab。
+
+#### 2. 推荐导入流程
+
+1. 用户在 Cocos Creator 中打开菜单，例如 `Tools / PSD Tools / Import Layout Package`。
+2. 用户选择桌面工具导出的 `export.zip` 或已解压目录。
+3. 扩展解压并复制资源到项目目录，例如：
+
+```text
+assets/psd_generated/<psd_name>/
+├── cocos_layout.json
+└── images/
+    ├── xxx.png
+    └── ...
+```
+
+4. 扩展刷新 AssetDB，等待 PNG 被 Creator 导入并生成对应资源引用。
+5. 扩展根据 `cocos_layout.json` 递归创建节点树。
+6. 扩展保存 prefab，例如：
+
+```text
+assets/psd_generated/<psd_name>/<psd_name>.prefab
+```
+
+#### 3. JSON 到 Cocos 节点映射
+
+1. 扩展创建一个根节点，建议命名为 `<psd_name>_root`，并设置 `UITransform` 尺寸为 `metadata.canvas_size`。
+2. `type=node`：生成 `Node + UITransform`。
+3. `type=sprite`：生成 `Node + UITransform + Sprite`。
+4. `type=button`：生成 `Node + UITransform + Sprite + Button`，`button` 优先级高于 `sprite`。
+5. `visible` 映射到 `node.active`。
+6. `cocos_position` 直接映射到 `node.setPosition(x, y, 0)`，不再二次翻转坐标。
+7. `cocos_size` 映射到 `UITransform.setContentSize(width, height)`。
+8. `cocos_anchor` 映射到 `UITransform.setAnchorPoint(x, y)`。
+9. `children` 按 JSON 层级递归挂载，保持 PSD 导出时的父子结构。
+
+#### 4. 图片与资源引用
+
+1. 节点存在 `image_file` 时，扩展根据路径找到导入后的图片资源。
+2. 扩展必须使用 Creator 项目内的资源 UUID 或 SpriteFrame 引用设置 `Sprite.spriteFrame`，不能只把 `images/xxx.png` 字符串写入 prefab。
+3. 图片导入和 SpriteFrame 查询需要在 AssetDB 刷新完成后执行。
+4. 如果图片缺失、SpriteFrame 查询失败或资源尚未完成导入，需要给出可读错误，并中止 prefab 生成。
+
+#### 5. 首版限制
+
+1. 首版只要求支持 `node`、`sprite`、`button` 三种节点类型。
+2. 文本图层默认仍按图片导入为 `sprite`；后续如果需要生成 `Label`，桌面端需额外导出文字内容、字号、颜色、对齐等信息。
+3. 首版不要求自动生成 Widget、Layout、Mask、九宫格、Spine 等高级组件。
+4. 首版不要求跨 Creator 大版本兼容；优先锁定一个 Creator 3.x 小版本进行验证，例如 3.8.x。
+5. 扩展生成失败时不得破坏已有用户资源；建议输出到独立的 `assets/psd_generated/` 目录，并允许用户删除后重新导入。
+
 ## 6. 交互与错误处理
 
 1. 解析、切图、打包导出等耗时操作需要展示进度或加载状态。
@@ -227,3 +289,4 @@ export.zip
 4. 支持自定义 JSON schema 和命名模板。
 5. 支持导出报告，列出跳过、失败、自动修正的节点。
 6. 支持项目会话保存与再次打开。
+7. Cocos Creator 扩展支持更多组件推导，例如 `Label`、`Widget`、`Layout`、九宫格和自定义组件。
