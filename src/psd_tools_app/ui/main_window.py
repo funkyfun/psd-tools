@@ -28,6 +28,7 @@ class MainWindow:
             QFileDialog,
             QFormLayout,
             QGroupBox,
+            QHBoxLayout,
             QLabel,
             QLineEdit,
             QMainWindow,
@@ -38,6 +39,8 @@ class MainWindow:
             QVBoxLayout,
             QWidget,
         )
+
+        from psd_tools_app.ui.preview_view import PreviewView
 
         self._qt_window = QMainWindow()
         self._qt_window.setWindowTitle("PSD Tools")
@@ -58,9 +61,19 @@ class MainWindow:
         self.batch_rename_button.setEnabled(False)
         self.batch_rename_button.clicked.connect(self._apply_batch_rename)
         self.tree_view = QTreeView()
-        self.preview_label = QLabel("请选择一个 PSD 文件")
-        self.preview_label.setMinimumWidth(520)
-        self.preview_label.setScaledContents(True)
+        self._configure_tree_view()
+        self.preview_view = PreviewView()
+        self.preview_view.install_wheel_zoom()
+        self.preview_view.set_zoom_changed_callback(self._set_zoom_label)
+        self.zoom_out_button = QPushButton("-")
+        self.zoom_out_button.clicked.connect(self._zoom_out)
+        self.zoom_in_button = QPushButton("+")
+        self.zoom_in_button.clicked.connect(self._zoom_in)
+        self.reset_zoom_button = QPushButton("100%")
+        self.reset_zoom_button.clicked.connect(self._reset_zoom)
+        self.fit_preview_button = QPushButton("适应窗口")
+        self.fit_preview_button.clicked.connect(self._fit_preview)
+        self.zoom_label = QLabel("100%")
 
         rename_group = QGroupBox("批量重命名")
         rename_layout = QFormLayout(rename_group)
@@ -76,11 +89,27 @@ class MainWindow:
         left_layout.addWidget(self.open_button)
         left_layout.addWidget(self.export_button)
         left_layout.addWidget(rename_group)
-        left_layout.addWidget(self.tree_view)
+        left_layout.addWidget(self.tree_view, 1)
+
+        preview_tools = QWidget()
+        preview_tools_layout = QHBoxLayout(preview_tools)
+        preview_tools_layout.setContentsMargins(0, 0, 0, 0)
+        preview_tools_layout.addWidget(self.zoom_out_button)
+        preview_tools_layout.addWidget(self.reset_zoom_button)
+        preview_tools_layout.addWidget(self.zoom_in_button)
+        preview_tools_layout.addWidget(self.fit_preview_button)
+        preview_tools_layout.addWidget(self.zoom_label)
+        preview_tools_layout.addStretch(1)
+
+        right = QWidget()
+        right_layout = QVBoxLayout(right)
+        right_layout.addWidget(preview_tools)
+        right_layout.addWidget(self.preview_view.widget, 1)
 
         splitter = QSplitter()
         splitter.addWidget(left)
-        splitter.addWidget(self.preview_label)
+        splitter.addWidget(right)
+        splitter.setSizes([360, 820])
         splitter.setStretchFactor(1, 1)
 
         self._qt_window.setCentralWidget(splitter)
@@ -93,9 +122,18 @@ class MainWindow:
     def show(self) -> None:
         self._qt_window.show()
 
-    def _open_psd(self) -> None:
-        from psd_tools_app.ui.preview_view import pil_image_to_pixmap
+    def _configure_tree_view(self) -> None:
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QAbstractItemView
 
+        self.tree_view.setUniformRowHeights(True)
+        self.tree_view.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.tree_view.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.tree_view.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.tree_view.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.tree_view.setMinimumWidth(300)
+
+    def _open_psd(self) -> None:
         filename, _ = self._file_dialog.getOpenFileName(
             self._qt_window,
             "打开 PSD",
@@ -113,7 +151,7 @@ class MainWindow:
 
         self._set_layer_tree_model()
         if self._parsed.preview_image is not None:
-            self.preview_label.setPixmap(pil_image_to_pixmap(self._parsed.preview_image))
+            self.preview_view.set_image(self._parsed.preview_image)
         self.export_button.setEnabled(True)
         self.batch_rename_button.setEnabled(True)
         self._qt_window.statusBar().showMessage("PSD 解析完成", 5000)
@@ -128,6 +166,10 @@ class MainWindow:
         model = build_layer_tree_model(self._parsed.roots)
         model.itemChanged.connect(self._on_layer_item_changed)
         self.tree_view.setModel(model)
+        self.tree_view.header().setStretchLastSection(False)
+        self.tree_view.resizeColumnToContents(0)
+        self.tree_view.resizeColumnToContents(1)
+        self.tree_view.resizeColumnToContents(2)
         self.tree_view.expandToDepth(1)
         self._refreshing_tree = False
 
@@ -229,3 +271,18 @@ class MainWindow:
             return
 
         self._qt_window.statusBar().showMessage(f"导出完成: {result.zip_path}", 8000)
+
+    def _zoom_in(self) -> None:
+        self.preview_view.zoom_in()
+
+    def _zoom_out(self) -> None:
+        self.preview_view.zoom_out()
+
+    def _reset_zoom(self) -> None:
+        self.preview_view.reset_zoom()
+
+    def _fit_preview(self) -> None:
+        self.preview_view.fit_to_view()
+
+    def _set_zoom_label(self, zoom_percent: int) -> None:
+        self.zoom_label.setText(f"{zoom_percent}%")
