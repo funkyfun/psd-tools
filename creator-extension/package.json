@@ -1,0 +1,56 @@
+{
+  "package_version": 2,
+  "version": "0.1.0",
+  "name": "psd-tools-importer",
+  "title": "PSD Tools Importer",
+  "description": "Import PSD Tools layout packages into Cocos Creator 3.x.",
+  "author": "psd-tools contributors",
+  "editor": ">=3.8.0",
+  "main": "./dist/main.js",
+  "panels": {
+    "default": {
+      "title": "PSD Tools Importer",
+      "type": "dockable",
+      "main": "./dist/panels/default/index.js",
+      "width": 520,
+      "height": 420
+    }
+  },
+  "contributions": {
+    "scene": {
+      "script": "./dist/scene.js"
+    },
+    "messages": {
+      "open-panel": {
+        "methods": ["openPanel"]
+      },
+      "import-package": {
+        "public": true,
+        "description": "Import a PSD Tools export package and create a Cocos node tree.",
+        "methods": ["importPackage"]
+      }
+    },
+    "menu": [
+      {
+        "path": "i18n:menu.extension/PSD Tools",
+        "label": "Import Layout Package",
+        "message": "open-panel"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "watch": "tsc -w -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build:test": "tsc -p tsconfig.tests.json",
+    "test": "npm run build:test && node --test dist-tests/tests/*.test.js"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16"
+  },
+  "devDependencies": {
+    "@types/adm-zip": "^0.5.7",
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
+  }
+}
